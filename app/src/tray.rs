@@ -324,9 +324,10 @@ pub fn spawn(shell: std::sync::Arc<crate::shell::Shell>) {
         fn icon_pixmap(&self) -> Vec<ksni::Icon> {
             // ksni wants ARGB in network byte order.
             let rgba = icon_rgba(self.state.level, 32);
-            let data = rgba
-                .chunks_exact(4)
-                .flat_map(|p| [p[3], p[0], p[1], p[2]])
+            let (pixels, _) = rgba.as_chunks::<4>();
+            let data = pixels
+                .iter()
+                .flat_map(|&[r, g, b, a]| [a, r, g, b])
                 .collect();
             vec![ksni::Icon {
                 width: 32,

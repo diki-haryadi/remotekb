@@ -4,6 +4,6 @@ description = "RemoteKB macOS client: forwards this Mac's keyboard and trackpad 
 edition.workspace = true
 version.workspace = true
 
-[dependencies]
+[target.'cfg(target_os = "macos")'.dependencies]
 clap.workspace = true
 rkb-proto.workspace = true
