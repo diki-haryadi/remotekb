@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use clap::Parser;
 use rkb_proto::{Msg, Psk, ACK, DEFAULT_PORT};
@@ -136,12 +136,20 @@ fn session(addr: &str, psk: &Psk, rx: &Receiver<Msg>, connected: &AtomicBool) ->
     connected.store(true, Ordering::Relaxed);
     println!("✔ Terhubung ke {addr}. Tekan ⌃⌥R (Control+Option+R) untuk mengontrol Windows.");
 
+    // Ping on a fixed schedule, not only when idle: a steady stream of
+    // pointer events must not starve the server's ACKs, or the watcher
+    // above would declare a busy link dead.
+    let mut next_ping = Instant::now() + PING_EVERY;
     loop {
-        let msg = match rx.recv_timeout(PING_EVERY) {
-            Ok(msg) => msg,
-            Err(RecvTimeoutError::Timeout) => Msg::Ping,
+        let wait = next_ping.saturating_duration_since(Instant::now());
+        match rx.recv_timeout(wait) {
+            Ok(msg) => writer.send(&mut stream, &msg)?,
+            Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return Ok(()),
-        };
-        writer.send(&mut stream, &msg)?;
+        }
+        if Instant::now() >= next_ping {
+            writer.send(&mut stream, &Msg::Ping)?;
+            next_ping = Instant::now() + PING_EVERY;
+        }
     }
 }
