@@ -10,7 +10,6 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use clap::Parser;
 use rkb_proto::{Msg, Psk, ACK, DEFAULT_PORT};
 
 use inject::{Backend, Injector};
@@ -18,26 +17,67 @@ use inject::{Backend, Injector};
 /// The client pings every 2 s; this much silence means it is gone.
 const IDLE_LIMIT: Duration = Duration::from_secs(6);
 
-/// Receive keyboard and trackpad input from a Mac running rkb-mac.
-#[derive(Parser)]
-#[command(version)]
+const USAGE: &str = "\
+Receive keyboard and trackpad input from a Mac running rkb-mac.
+
+Usage: rkb-server --key <KEY> [--bind <ADDR>] [--port <PORT>] [--dry-run]
+
+Options:
+  --key <KEY>     Shared key; must match the one given to rkb-mac [env: RKB_KEY]
+  --bind <ADDR>   Address to listen on [default: 0.0.0.0]
+  --port <PORT>   TCP port to listen on [default: 24850]
+  --dry-run       Print received events instead of injecting them
+  -h, --help      Print help
+  -V, --version   Print version";
+
+/// Command-line options. Parsed by hand: clap would pull in a newer
+/// windows-sys that needs `dlltool` to build with the windows-gnu toolchain.
 struct Args {
-    /// Shared key; must match the one given to rkb-mac
-    #[arg(long, env = "RKB_KEY", hide_env_values = true)]
     key: String,
-    /// Address to listen on
-    #[arg(long, default_value = "0.0.0.0")]
     bind: String,
-    /// TCP port to listen on
-    #[arg(long, default_value_t = DEFAULT_PORT)]
     port: u16,
-    /// Print received events instead of injecting them
-    #[arg(long)]
     dry_run: bool,
 }
 
+impl Args {
+    fn parse(mut argv: impl Iterator<Item = String>) -> Result<Args, String> {
+        let mut args = Args {
+            key: std::env::var("RKB_KEY").unwrap_or_default(),
+            bind: "0.0.0.0".to_owned(),
+            port: DEFAULT_PORT,
+            dry_run: false,
+        };
+        while let Some(flag) = argv.next() {
+            let (name, inline) = match flag.split_once('=') {
+                Some((n, v)) => (n.to_owned(), Some(v.to_owned())),
+                None => (flag, None),
+            };
+            let mut value = || inline.clone().or_else(|| argv.next()).ok_or(format!("{name} needs a value"));
+            match name.as_str() {
+                "--key" => args.key = value()?,
+                "--bind" => args.bind = value()?,
+                "--port" => args.port = value()?.parse().map_err(|_| "--port must be a number 1-65535")?,
+                "--dry-run" => args.dry_run = true,
+                "-h" | "--help" => return Err(USAGE.to_owned()),
+                "-V" | "--version" => return Err(format!("rkb-server {}", env!("CARGO_PKG_VERSION"))),
+                other => return Err(format!("unknown option '{other}'\n\n{USAGE}")),
+            }
+        }
+        if args.key.is_empty() {
+            return Err(format!("--key is required\n\n{USAGE}"));
+        }
+        Ok(args)
+    }
+}
+
 fn main() -> ExitCode {
-    let args = Args::parse();
+    let args = match Args::parse(std::env::args().skip(1)) {
+        Ok(args) => args,
+        Err(message) => {
+            eprintln!("{message}");
+            return ExitCode::FAILURE;
+        }
+    };
     if args.key.len() < 8 {
         eprintln!("Kunci terlalu pendek: pakai minimal 8 karakter.");
         return ExitCode::FAILURE;
