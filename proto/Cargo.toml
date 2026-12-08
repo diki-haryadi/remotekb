@@ -1,0 +1,11 @@
+[package]
+name = "rkb-proto"
+description = "Wire protocol for RemoteKB: messages plus an authenticated, encrypted TCP channel"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+chacha20poly1305 = "0.10"
+getrandom = "0.2"
+hmac = "0.12"
+sha2 = "0.10"

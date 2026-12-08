@@ -1,0 +1,9 @@
+[package]
+name = "rkb-mac"
+description = "RemoteKB macOS client: forwards this Mac's keyboard and trackpad to Windows"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+clap.workspace = true
+rkb-proto.workspace = true
