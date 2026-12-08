@@ -62,13 +62,14 @@ $configPath = Join-Path $configDir "config.json"
 New-Item -ItemType Directory -Force -Path $configDir | Out-Null
 $config = @{}
 if (Test-Path $configPath) {
-    (Get-Content $configPath -Raw | ConvertFrom-Json).PSObject.Properties |
+    (Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties |
         ForEach-Object { $config[$_.Name] = $_.Value }
 }
 if ($Key) { $config["key"] = $Key }
 $config["port"] = $Port
 $config["run_on_launch"] = $true
-$config | ConvertTo-Json | Set-Content -Path $configPath -Encoding UTF8
+# UTF-8 without a byte order mark (Set-Content -Encoding UTF8 adds one in PowerShell 5).
+[IO.File]::WriteAllText($configPath, ($config | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
 Write-Host "Pengaturan disimpan di $configPath"
 
 # 4. Firewall.

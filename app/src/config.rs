@@ -50,13 +50,19 @@ impl Config {
     /// Loads the saved config. A server with no key yet gets a fresh random
     /// one, so it can be used right away.
     pub fn load() -> Config {
-        let mut config: Config = fs::read_to_string(Self::path())
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        let text = fs::read_to_string(Self::path()).ok();
+        // Windows PowerShell 5 writes UTF-8 with a byte order mark.
+        let parsed = text
+            .as_deref()
+            .and_then(|s| serde_json::from_str::<Config>(s.trim_start_matches('\u{feff}')).ok());
+        let unreadable = text.is_some() && parsed.is_none();
+        let mut config = parsed.unwrap_or_default();
         if config.key.is_empty() && cfg!(not(target_os = "macos")) {
             config.key = random_key();
-            let _ = config.save();
+            // Never overwrite a file we could not read: it may hold the user's key.
+            if !unreadable {
+                let _ = config.save();
+            }
         }
         config
     }
