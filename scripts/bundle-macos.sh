@@ -45,9 +45,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Ad-hoc signature: gives the app a stable identity, so macOS remembers
-# the Accessibility / Input Monitoring permission across launches.
-codesign --force --sign - "$APP"
+# Ad-hoc signature. By default macOS pins an ad-hoc app's permissions to the
+# binary's exact hash, so every rebuild would lose Accessibility / Input
+# Monitoring. A designated requirement on the bundle id keeps them.
+codesign --force --sign - --identifier com.remotekb.app \
+    --requirements '=designated => identifier "com.remotekb.app"' "$APP"
 echo "Dibuat: $APP"
 
 if [ -n "$INSTALL" ]; then
