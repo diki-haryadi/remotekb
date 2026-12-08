@@ -1,10 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["proto", "mac-client", "win-server"]
+members = ["proto", "mac-client", "server", "app"]
 
 [workspace.package]
 edition = "2021"
-version = "0.1.0"
+version = "0.2.0"
 
 [workspace.dependencies]
 rkb-proto = { path = "proto" }

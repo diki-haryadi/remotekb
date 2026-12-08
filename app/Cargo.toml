@@ -1,0 +1,35 @@
+[package]
+name = "rkb-app"
+description = "RemoteKB desktop app: settings window and tray icon"
+edition.workspace = true
+version.workspace = true
+
+[dependencies]
+eframe = "0.31"
+dirs = "6"
+getrandom = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rkb-proto.workspace = true
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = "0.19"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rkb-mac = { path = "../mac-client" }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+rkb-server = { path = "../server" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3", features = ["blocking"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_System_SystemInformation"] }
+
+[[bin]]
+name = "remotekb"
+path = "src/main.rs"

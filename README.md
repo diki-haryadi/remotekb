@@ -1,180 +1,153 @@
-# RemoteKB — keyboard & trackpad Mac untuk mini PC Windows
+# RemoteKB — keyboard & trackpad Mac untuk komputer lain
 
-Pakai keyboard dan trackpad MacBook langsung untuk mengontrol mini PC Windows
-lewat jaringan (seperti KVM software). Ditulis dengan Rust, tanpa dependensi
-GUI.
+Pakai keyboard dan trackpad MacBook untuk mengontrol PC **Windows** atau
+**Linux** lewat jaringan, seperti KVM software. Ditulis dengan Rust, dengan
+aplikasi desktop (egui) dan ikon tray di ketiga OS.
 
 ```
-┌──────────── Mac ────────────┐    TCP 24850, terenkripsi    ┌────────── Windows ──────────┐
-│ rkb-mac                     │ ───────────────────────────▶ │ rkb-server                  │
-│ event tap Quartz: keyboard, │   ChaCha20-Poly1305 + kunci   │ SendInput: keyboard, mouse, │
-│ trackpad, klik, scroll      │   bersama (PSK)               │ scroll                      │
-└─────────────────────────────┘                               └─────────────────────────────┘
+┌──────────── Mac ────────────┐   TCP 24850, terenkripsi   ┌──────── Windows / Linux ────────┐
+│ RemoteKB.app (klien)        │ ─────────────────────────▶ │ RemoteKB (server)               │
+│ event tap: keyboard,        │  ChaCha20-Poly1305 + kunci  │ Windows: SendInput              │
+│ trackpad, klik, scroll      │  bersama (PSK)              │ Linux: /dev/uinput (X11/Wayland)│
+└─────────────────────────────┘                             └─────────────────────────────────┘
 ```
 
-RustDesk dipakai untuk **memasang dan menjalankan** `rkb-server` di mini PC.
-Setelah itu input dari Mac dikirim langsung, jadi responsnya lebih cepat
-daripada lewat jendela RustDesk. Layar Windows tetap bisa dilihat lewat
-RustDesk atau monitor yang tersambung ke mini PC.
+## Unduh
 
-## Struktur
+Ambil file dari halaman **Releases** repo ini:
 
-| Folder        | Isi                                                        |
-|---------------|------------------------------------------------------------|
-| `proto/`      | Protokol: format pesan, handshake kunci bersama, enkripsi  |
-| `mac-client/` | `rkb-mac` — menangkap input di Mac                         |
-| `win-server/` | `rkb-server` — menyuntikkan input di Windows               |
+| OS      | File                              | Isi                                         |
+|---------|-----------------------------------|---------------------------------------------|
+| Windows | `RemoteKB-windows-x86_64.zip`     | `remotekb.exe` (aplikasi tray), `rkb-server.exe` (CLI) |
+| Linux   | `RemoteKB-linux-x86_64.tar.gz`    | `remotekb`, `rkb-server`, `install-linux.sh` |
+| macOS   | `RemoteKB-macos-universal.zip`    | `RemoteKB.app` (Apple silicon + Intel)      |
+| macOS   | `rkb-mac-macos-universal.tar.gz`  | `rkb-mac` (CLI)                             |
 
-## 1. Build
+Binari di-build otomatis oleh GitHub Actions ([.github/workflows/build.yml](.github/workflows/build.yml))
+setiap ada tag `v*`.
 
-Di Mac:
+## Windows (komputer yang dikontrol)
+
+Buka **PowerShell sebagai Administrator**, lalu:
+
+```powershell
+git clone https://github.com/diki-haryadi/remotekb.git C:\remotekb
+powershell -ExecutionPolicy Bypass -File C:\remotekb\windows\install.ps1 -Key "kunci-panjang-anda"
+```
+
+[windows/install.ps1](windows/install.ps1) mengunduh rilis terbaru (tidak perlu
+Rust), memasang ke `C:\RemoteKB`, menyimpan kunci, membuka firewall TCP 24850,
+dan membuat tugas Task Scheduler agar RemoteKB jalan di tray setiap login
+dengan hak Administrator (supaya bisa mengetik di jendela admin juga).
+
+## Linux (komputer yang dikontrol)
 
 ```bash
-cargo build --release -p rkb-mac
-```
-
-Untuk `rkb-server.exe`, pilih salah satu:
-
-**A. Cross-compile dari Mac** (butuh mingw-w64):
-
-```bash
-brew install mingw-w64
-```
-
-```bash
-rustup target add x86_64-pc-windows-gnu
-```
-
-```bash
-cargo build --release -p rkb-server --target x86_64-pc-windows-gnu
-```
-
-Hasilnya: `target/x86_64-pc-windows-gnu/release/rkb-server.exe`.
-
-**B. Build di mini PC** (lewat RustDesk), memakai `windows/build.ps1`:
-
-1. Di Mac, `dist/RemoteKB-src.zip` berisi seluruh source (tanpa `target/`).
-   Kirim lewat RustDesk → **File Transfer** ke mini PC, misalnya ke folder
-   Downloads.
-2. Di mini PC, buka **PowerShell sebagai Administrator** dan jalankan:
-
-   ```powershell
-   Expand-Archive "$HOME\Downloads\RemoteKB-src.zip" -DestinationPath C:\RemoteKB-src -Force
-   cd C:\RemoteKB-src
-   powershell -ExecutionPolicy Bypass -File windows\build.ps1 -Install -Key "kunci-panjang-anda"
-   ```
-
-Skrip ini:
-- memasang Rust otomatis jika belum ada (toolchain GNU, tidak perlu Visual
-  Studio);
-- mem-build `rkb-server.exe`;
-- menyalinnya ke `C:\RemoteKB`;
-- membuat aturan firewall TCP 24850;
-- membuat tugas Task Scheduler "RemoteKB" yang jalan saat login dengan hak
-  Administrator.
-
-Di akhir, skrip mencetak IP mini PC. Tanpa `-Install`, skrip hanya mem-build
-dan langkah 2 di bawah bisa dilewati.
-
-Kunci tersimpan di argumen tugas Task Scheduler. Saat login, jendela konsol
-server akan terbuka; boleh di-minimize, jangan ditutup.
-
-## 2. Pasang di mini PC lewat RustDesk
-
-1. Buka koneksi RustDesk ke mini PC → **File Transfer**, kirim
-   `rkb-server.exe` ke misalnya `C:\RemoteKB\`.
-2. Di mini PC (lewat jendela RustDesk), buka PowerShell:
-
-   ```powershell
-   C:\RemoteKB\rkb-server.exe --key "kunci-rahasia-panjang-anda"
-   ```
-
-3. Jika Windows Firewall bertanya, izinkan untuk jaringan **Private**.
-4. Server mencetak alamat IP-nya, misalnya `rkb-mac 192.168.1.50 --key <kunci>`.
-
-Agar otomatis jalan saat login, buat tugas di **Task Scheduler**: trigger
-"At log on", action menjalankan `rkb-server.exe` dengan argumen `--key ...`,
-centang **Run with highest privileges** (lihat catatan admin di bawah).
-
-## 3. Jalankan di Mac
-
-```bash
-./target/release/rkb-mac 192.168.1.50 --key "kunci-rahasia-panjang-anda"
-```
-
-Saat pertama kali, beri izin aplikasi terminal Anda di **System Settings →
-Privacy & Security → Accessibility** dan **Input Monitoring**, lalu jalankan
-ulang.
-
-Setelah muncul `✔ Terhubung`:
-
-- **⌃⌥R (Control + Option + R)** — pindah kontrol Mac ⇄ Windows.
-- Saat mengontrol Windows, kursor Mac dibekukan dan disembunyikan, dan semua
-  ketikan, klik, scroll dua jari, dan klik kanan (tap dua jari) masuk ke
-  Windows.
-- Jika koneksi putus, kontrol otomatis kembali ke Mac dan semua tombol yang
-  sedang ditekan di Windows dilepas.
-
-Kunci juga bisa diberikan lewat variabel lingkungan `RKB_KEY` agar tidak
-tersimpan di riwayat shell.
-
-### Opsi `rkb-mac`
-
-| Opsi               | Default | Fungsi                                                         |
-|--------------------|---------|----------------------------------------------------------------|
-| `--speed <x>`      | 1.0     | Pengali kecepatan kursor                                       |
-| `--scroll <x>`     | 2.0     | Pengali scroll trackpad (unit wheel Windows per piksel)        |
-| `--invert-scroll`  | mati    | Membalik arah scroll                                           |
-| `--raw-modifiers`  | mati    | ⌘ → tombol Windows, ⌃ → Ctrl (default: ⌘ → Ctrl, ⌃ → Windows) |
-
-Default-nya ⌘C/⌘V/⌘Z/⌘Tab-style shortcut berperilaku seperti di Mac, karena
-⌘ dikirim sebagai Ctrl. ⌥ menjadi Alt.
-
-### Opsi `rkb-server`
-
-| Opsi           | Default   | Fungsi                                          |
-|----------------|-----------|-------------------------------------------------|
-| `--key`        | (wajib)   | Kunci bersama, minimal 8 karakter               |
-| `--bind`       | `0.0.0.0` | Alamat yang didengarkan                         |
-| `--port`       | `24850`   | Port TCP                                        |
-| `--dry-run`    | mati      | Cetak event, tidak menyuntikkan (untuk tes)     |
-
-## Uji coba tanpa Windows
-
-```bash
-cargo run -p rkb-server -- --key kunci-tes-123 --dry-run
+tar xzf RemoteKB-linux-x86_64.tar.gz && cd RemoteKB-linux-x86_64
 ```
 
 ```bash
-cargo run -p rkb-mac -- 127.0.0.1 --key kunci-tes-123
+./install-linux.sh
 ```
 
-Tekan ⌃⌥R lalu ketik/geser trackpad: server mencetak event yang akan
-dikirim ke Windows. Tekan ⌃⌥R lagi untuk kembali.
+Skrip ini memasang program ke `~/.local/bin`, memberi akses `/dev/uinput`
+lewat grup `uinput` (butuh sudo), membuka port di `ufw` jika aktif, dan
+menambah entri di menu aplikasi. **Logout lalu login sekali**, kemudian buka
+RemoteKB dari menu. Dari source: jalankan `scripts/install-linux.sh` (akan
+build dengan cargo).
+
+Ikon tray memakai StatusNotifierItem: langsung jalan di KDE, XFCE,
+Cinnamon, dll. Di GNOME pasang ekstensi *AppIndicator and KStatusNotifierItem
+Support*. Tanpa tray, aplikasi tetap jalan sebagai jendela biasa.
+
+## macOS (komputer pengontrol)
+
+Dari source (disarankan untuk Mac Anda sendiri):
+
+```bash
+INSTALL=1 scripts/bundle-macos.sh
+```
+
+Atau unduh `RemoteKB-macos-universal.zip`, ekstrak, pindahkan ke Applications.
+Karena belum di-notarize, buka pertama kali dengan klik kanan → **Open**.
+
+Saat pertama kali dibuka, beri izin di **System Settings → Privacy & Security**:
+**Accessibility** dan **Input Monitoring** untuk RemoteKB (tombol "Minta izin"
+ada di aplikasi), lalu izinkan akses **Local Network** jika ditanya.
+
+## Memakai aplikasinya
+
+Ikon tray berwarna menunjukkan status:
+
+| Warna  | Artinya                                              |
+|--------|------------------------------------------------------|
+| abu-abu| berhenti / tidak tersambung                          |
+| oranye | server menunggu Mac / Mac sedang menghubungkan       |
+| hijau  | tersambung                                           |
+| biru   | Mac sedang mengontrol komputer lain                  |
+
+**Server (Windows/Linux)** — jendela menampilkan alamat yang harus dimasukkan
+di Mac, Mac mana yang tersambung, tombol mulai/hentikan, kunci (lihat, salin,
+acak baru), port, autostart saat login, dan log. Menu tray: buka jendela,
+mulai/hentikan server, keluar. Menutup jendela tidak menghentikan server.
+
+**Klien (Mac)** — isi alamat komputer tujuan dan kunci yang sama, klik
+**Sambungkan**, lalu tekan **Control + Option + R** (atau tombol "Kontrol
+komputer lain", atau menu tray) untuk pindah kontrol. Kecepatan kursor,
+kecepatan scroll, arah scroll, dan ⌘→Ctrl bisa diubah langsung saat
+tersambung. Bagian "Izin macOS" menunjukkan izin yang masih kurang.
+
+Pengaturan disimpan di `config.json` di folder konfigurasi pengguna
+(`%APPDATA%\RemoteKB`, `~/Library/Application Support/RemoteKB`,
+`~/.config/RemoteKB`).
+
+## Command line
+
+Tanpa GUI, untuk server headless atau skrip:
+
+```bash
+rkb-server --key "kunci-panjang-anda" [--port 24850] [--dry-run]
+```
+
+```bash
+rkb-mac 192.168.1.50 --key "kunci-panjang-anda" [--speed 1.5] [--scroll 3] [--invert-scroll] [--raw-modifiers]
+```
+
+Kunci juga bisa lewat variabel lingkungan `RKB_KEY`. Di repo ini,
+`./run-mac.sh <ip>` membaca kunci dari `.env`.
+
+## Build dari source
+
+```bash
+cargo build --release --workspace
+```
+
+| Crate          | Folder        | Isi                                                     |
+|----------------|---------------|---------------------------------------------------------|
+| `rkb-proto`    | `proto/`      | Protokol: pesan, handshake kunci bersama, enkripsi      |
+| `rkb-server`   | `server/`     | Library + CLI server (Windows SendInput, Linux uinput)  |
+| `rkb-mac`      | `mac-client/` | Library + CLI klien macOS (Quartz event tap)            |
+| `rkb-app`      | `app/`        | Aplikasi desktop `remotekb` (eframe/egui + tray)        |
+
+Catatan Windows: aplikasi GUI perlu toolchain MSVC (Visual Studio Build
+Tools) untuk di-build; toolchain GNU tidak punya `dlltool` yang dibutuhkan
+eframe. [windows/build.ps1](windows/build.ps1) tetap bisa mem-build CLI
+`rkb-server` dengan toolchain GNU. Paling mudah: pakai rilis dari GitHub.
 
 ## Keamanan
 
 - Handshake HMAC-SHA256 dua arah: hanya klien dengan kunci yang sama yang
-  diterima, dan klien hanya mau bicara dengan server yang memegang kunci itu.
+  diterima, dan klien hanya bicara dengan server yang memegang kunci itu.
 - Semua event dienkripsi ChaCha20-Poly1305 dengan kunci sesi baru tiap
   koneksi; frame yang diubah, diulang, atau ditukar urutannya ditolak.
-  Ketikan (termasuk password) tidak lewat jaringan sebagai teks biasa.
-- Pakai kunci panjang dan acak. Jangan buka port 24850 ke internet; untuk
-  akses dari luar rumah, gunakan VPN seperti Tailscale/WireGuard.
+- Kunci disimpan di `config.json` milik pengguna (izin 0600 di macOS/Linux).
+- Jangan buka port 24850 ke internet; untuk akses dari luar, pakai VPN
+  seperti Tailscale/WireGuard.
 
-## Batasan yang perlu diketahui
+## Batasan
 
-- **Jendela admin / UAC**: Windows memblokir input dari proses biasa ke
-  jendela yang berjalan sebagai Administrator. Jalankan `rkb-server` sebagai
-  Administrator agar bisa mengetik di jendela tersebut.
-- **Layar login, layar UAC, dan Ctrl+Alt+Del** ada di desktop aman Windows
-  yang tidak bisa disentuh `SendInput`. Gunakan RustDesk untuk itu.
-- **Tombol F1–F12 di keyboard MacBook** secara default mengirim kontrol
-  kecerahan/volume ke macOS dan tidak diteruskan. Tahan **fn** untuk
-  mengirim F1–F12, atau aktifkan "Use F1, F2, etc. keys as standard function
-  keys" di pengaturan keyboard Mac.
-- Gestur trackpad tiga/empat jari dan pinch-zoom tidak diterjemahkan; saat
-  mengontrol Windows, gestur ini ditahan agar tidak memicu aksi di Mac
-  (beberapa gestur sistem seperti Mission Control mungkin tetap lolos).
-- Kecepatan kursor di Windows juga dipengaruhi pengaturan "Pointer speed" /
-  "Enhance pointer precision" di Windows; sesuaikan dengan `--speed`.
+- Layar login Windows, jendela UAC, dan Ctrl+Alt+Del ada di desktop aman yang
+  tidak bisa disentuh `SendInput`; pakai RustDesk untuk itu.
+- Di MacBook, tahan **fn** untuk mengirim F1–F12.
+- Gestur tiga/empat jari dan pinch-zoom tidak diteruskan.
+- Linux butuh akses `/dev/uinput` (lihat di atas).

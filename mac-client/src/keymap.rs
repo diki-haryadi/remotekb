@@ -105,10 +105,34 @@ pub fn map(mac: u16, mac_shortcuts: bool) -> Option<WinKey> {
         0x39 => s(0x3A), // Caps Lock
         0x3A => s(0x38), // Left Option → Left Alt
         0x3D => e(0x38), // Right Option → Right Alt
-        0x37 => if mac_shortcuts { L_CTRL } else { L_WIN }, // Left Command
-        0x36 => if mac_shortcuts { R_CTRL } else { R_WIN }, // Right Command
-        0x3B => if mac_shortcuts { L_WIN } else { L_CTRL }, // Left Control
-        0x3E => if mac_shortcuts { R_WIN } else { R_CTRL }, // Right Control
+        0x37 => {
+            if mac_shortcuts {
+                L_CTRL
+            } else {
+                L_WIN
+            }
+        } // Left Command
+        0x36 => {
+            if mac_shortcuts {
+                R_CTRL
+            } else {
+                R_WIN
+            }
+        } // Right Command
+        0x3B => {
+            if mac_shortcuts {
+                L_WIN
+            } else {
+                L_CTRL
+            }
+        } // Left Control
+        0x3E => {
+            if mac_shortcuts {
+                R_WIN
+            } else {
+                R_CTRL
+            }
+        } // Right Control
 
         // Function keys.
         0x7A => s(0x3B), // F1

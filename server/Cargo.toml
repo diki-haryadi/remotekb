@@ -1,6 +1,6 @@
 [package]
 name = "rkb-server"
-description = "RemoteKB Windows server: injects keyboard and mouse input received from the Mac"
+description = "RemoteKB server: injects keyboard and mouse input received from the Mac (Windows, Linux)"
 edition.workspace = true
 version.workspace = true
 
@@ -9,3 +9,6 @@ rkb-proto.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

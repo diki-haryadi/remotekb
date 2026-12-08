@@ -61,15 +61,31 @@ impl Button {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Msg {
     /// A key identified by its Windows set-1 scan code.
-    Key { scan: u16, extended: bool, down: bool },
+    Key {
+        scan: u16,
+        extended: bool,
+        down: bool,
+    },
     /// A key identified by its Windows virtual-key code (media keys).
-    VirtualKey { vk: u16, down: bool },
+    VirtualKey {
+        vk: u16,
+        down: bool,
+    },
     /// Relative pointer motion in pixels.
-    MouseMove { dx: i32, dy: i32 },
-    MouseButton { button: Button, down: bool },
+    MouseMove {
+        dx: i32,
+        dy: i32,
+    },
+    MouseButton {
+        button: Button,
+        down: bool,
+    },
     /// Wheel motion in Windows units (120 = one notch). Positive `vertical`
     /// scrolls up, positive `horizontal` scrolls right.
-    Wheel { vertical: i32, horizontal: i32 },
+    Wheel {
+        vertical: i32,
+        horizontal: i32,
+    },
     /// Release every key and button the server is holding down.
     ReleaseAll,
     /// Keep-alive; the server answers with [`ACK`].
@@ -80,7 +96,11 @@ impl Msg {
     /// Appends the binary form of this message to `out`.
     pub fn encode(&self, out: &mut Vec<u8>) {
         match *self {
-            Msg::Key { scan, extended, down } => {
+            Msg::Key {
+                scan,
+                extended,
+                down,
+            } => {
                 out.push(1);
                 out.extend_from_slice(&scan.to_le_bytes());
                 out.push(u8::from(extended) | u8::from(down) << 1);
@@ -100,7 +120,10 @@ impl Msg {
                 out.push(button as u8);
                 out.push(u8::from(down));
             }
-            Msg::Wheel { vertical, horizontal } => {
+            Msg::Wheel {
+                vertical,
+                horizontal,
+            } => {
                 out.push(5);
                 out.extend_from_slice(&vertical.to_le_bytes());
                 out.extend_from_slice(&horizontal.to_le_bytes());
@@ -117,15 +140,31 @@ impl Msg {
             1 => {
                 let scan = c.u16()?;
                 let bits = c.u8()?;
-                Msg::Key { scan, extended: bits & 1 != 0, down: bits & 2 != 0 }
+                Msg::Key {
+                    scan,
+                    extended: bits & 1 != 0,
+                    down: bits & 2 != 0,
+                }
             }
-            2 => Msg::VirtualKey { vk: c.u16()?, down: c.u8()? != 0 },
-            3 => Msg::MouseMove { dx: c.i32()?, dy: c.i32()? },
+            2 => Msg::VirtualKey {
+                vk: c.u16()?,
+                down: c.u8()? != 0,
+            },
+            3 => Msg::MouseMove {
+                dx: c.i32()?,
+                dy: c.i32()?,
+            },
             4 => {
                 let button = Button::from_u8(c.u8()?).ok_or_else(|| invalid("unknown button"))?;
-                Msg::MouseButton { button, down: c.u8()? != 0 }
+                Msg::MouseButton {
+                    button,
+                    down: c.u8()? != 0,
+                }
             }
-            5 => Msg::Wheel { vertical: c.i32()?, horizontal: c.i32()? },
+            5 => Msg::Wheel {
+                vertical: c.i32()?,
+                horizontal: c.i32()?,
+            },
             6 => Msg::ReleaseAll,
             7 => Msg::Ping,
             _ => return Err(invalid("unknown message type")),
@@ -173,7 +212,8 @@ impl Psk {
     }
 
     fn mac(&self, label: &[u8], server_nonce: &[u8], client_nonce: &[u8]) -> HmacSha256 {
-        let mut mac = <HmacSha256 as Mac>::new_from_slice(&self.0).expect("HMAC takes any key length");
+        let mut mac =
+            <HmacSha256 as Mac>::new_from_slice(&self.0).expect("HMAC takes any key length");
         mac.update(label);
         mac.update(server_nonce);
         mac.update(client_nonce);
@@ -181,7 +221,10 @@ impl Psk {
     }
 
     fn session_cipher(&self, server_nonce: &[u8], client_nonce: &[u8]) -> ChaCha20Poly1305 {
-        let key = self.mac(b"rkb-key", server_nonce, client_nonce).finalize().into_bytes();
+        let key = self
+            .mac(b"rkb-key", server_nonce, client_nonce)
+            .finalize()
+            .into_bytes();
         ChaCha20Poly1305::new(Key::from_slice(&key))
     }
 }
@@ -202,7 +245,10 @@ fn read_magic(stream: &mut impl Read) -> io::Result<()> {
 }
 
 fn auth_failed() -> io::Error {
-    io::Error::new(io::ErrorKind::PermissionDenied, "authentication failed: keys do not match")
+    io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        "authentication failed: keys do not match",
+    )
 }
 
 /// Runs the client side of the handshake and returns the frame writer.
@@ -212,7 +258,10 @@ pub fn client_handshake<S: Read + Write>(stream: &mut S, psk: &Psk) -> io::Resul
     stream.read_exact(&mut server_nonce)?;
     let client_nonce = random_nonce()?;
 
-    let tag = psk.mac(b"rkb-auth", &server_nonce, &client_nonce).finalize().into_bytes();
+    let tag = psk
+        .mac(b"rkb-auth", &server_nonce, &client_nonce)
+        .finalize()
+        .into_bytes();
     let mut hello = Vec::with_capacity(4 + NONCE_LEN + TAG_LEN);
     hello.extend_from_slice(MAGIC);
     hello.extend_from_slice(&client_nonce);
@@ -229,7 +278,10 @@ pub fn client_handshake<S: Read + Write>(stream: &mut S, psk: &Psk) -> io::Resul
         .verify_slice(&proof)
         .map_err(|_| auth_failed())?;
 
-    Ok(FrameWriter { cipher: psk.session_cipher(&server_nonce, &client_nonce), counter: 0 })
+    Ok(FrameWriter {
+        cipher: psk.session_cipher(&server_nonce, &client_nonce),
+        counter: 0,
+    })
 }
 
 /// Runs the server side of the handshake and returns the frame reader.
@@ -250,11 +302,17 @@ pub fn server_handshake<S: Read + Write>(stream: &mut S, psk: &Psk) -> io::Resul
         .verify_slice(&tag)
         .map_err(|_| auth_failed())?;
 
-    let proof = psk.mac(b"rkb-ok", &server_nonce, &client_nonce).finalize().into_bytes();
+    let proof = psk
+        .mac(b"rkb-ok", &server_nonce, &client_nonce)
+        .finalize()
+        .into_bytes();
     stream.write_all(&proof)?;
     stream.flush()?;
 
-    Ok(FrameReader { cipher: psk.session_cipher(&server_nonce, &client_nonce), counter: 0 })
+    Ok(FrameReader {
+        cipher: psk.session_cipher(&server_nonce, &client_nonce),
+        counter: 0,
+    })
 }
 
 fn frame_nonce(counter: u64) -> Nonce {
@@ -319,13 +377,33 @@ mod tests {
     use std::thread;
 
     const ALL: [Msg; 9] = [
-        Msg::Key { scan: 0x1E, extended: false, down: true },
-        Msg::Key { scan: 0x5B, extended: true, down: false },
-        Msg::VirtualKey { vk: 0xAF, down: true },
+        Msg::Key {
+            scan: 0x1E,
+            extended: false,
+            down: true,
+        },
+        Msg::Key {
+            scan: 0x5B,
+            extended: true,
+            down: false,
+        },
+        Msg::VirtualKey {
+            vk: 0xAF,
+            down: true,
+        },
         Msg::MouseMove { dx: -12, dy: 7 },
-        Msg::MouseButton { button: Button::Forward, down: true },
-        Msg::MouseButton { button: Button::Left, down: false },
-        Msg::Wheel { vertical: -240, horizontal: 33 },
+        Msg::MouseButton {
+            button: Button::Forward,
+            down: true,
+        },
+        Msg::MouseButton {
+            button: Button::Left,
+            down: false,
+        },
+        Msg::Wheel {
+            vertical: -240,
+            horizontal: 33,
+        },
         Msg::ReleaseAll,
         Msg::Ping,
     ];
@@ -381,8 +459,14 @@ mod tests {
     fn tampered_frame_is_rejected() {
         let psk = Psk::from_passphrase("k");
         let (sn, cn) = ([1u8; 32], [2u8; 32]);
-        let mut writer = FrameWriter { cipher: psk.session_cipher(&sn, &cn), counter: 0 };
-        let mut reader = FrameReader { cipher: psk.session_cipher(&sn, &cn), counter: 0 };
+        let mut writer = FrameWriter {
+            cipher: psk.session_cipher(&sn, &cn),
+            counter: 0,
+        };
+        let mut reader = FrameReader {
+            cipher: psk.session_cipher(&sn, &cn),
+            counter: 0,
+        };
         let mut wire = Vec::new();
         writer.send(&mut wire, &Msg::Ping).unwrap();
         *wire.last_mut().unwrap() ^= 1;
