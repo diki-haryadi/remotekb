@@ -379,8 +379,19 @@ impl GuiApp {
                 permissions::request_input_monitoring,
                 "Privacy_ListenEvent",
             );
+            if !(permissions::accessibility() && permissions::input_monitoring())
+                && ui
+                    .button("Buka ulang RemoteKB")
+                    .on_hover_text("macOS baru membaca izin baru setelah aplikasi dibuka ulang")
+                    .clicked()
+            {
+                crate::macos::relaunch();
+            }
             ui.label(
-                RichText::new("Setelah memberi izin, putuskan lalu sambungkan lagi (atau buka ulang aplikasi).")
+                RichText::new(
+                    "Sudah diizinkan tapi masih ✖? Buka ulang aplikasi. Jika tetap ✖, hapus RemoteKB dari daftar \
+                     (tombol −) di kedua pengaturan, lalu klik \"Minta izin\" lagi.",
+                )
                     .small()
                     .weak(),
             );

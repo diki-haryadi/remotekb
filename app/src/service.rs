@@ -26,7 +26,9 @@ impl Log {
         if lines.len() == LOG_LINES {
             lines.pop_front();
         }
-        lines.push_back(format!("{local}  {}", line.as_ref()));
+        let line = format!("{local}  {}", line.as_ref());
+        eprintln!("{line}");
+        lines.push_back(line);
     }
 
     pub fn lines(&self) -> Vec<String> {
@@ -274,6 +276,12 @@ mod client {
                     .fail("Isi alamat komputer tujuan dan kunci (min. 8 karakter) dulu".into());
                 return;
             }
+            let yes_no = |ok: bool| if ok { "ya" } else { "TIDAK" };
+            self.core.log.push(format!(
+                "Izin: Accessibility {}, Input Monitoring {}",
+                yes_no(rkb_mac::permissions::accessibility()),
+                yes_no(rkb_mac::permissions::input_monitoring()),
+            ));
             let log = Arc::clone(&self.core.log);
             let client_config = ClientConfig {
                 host: config.host.clone(),

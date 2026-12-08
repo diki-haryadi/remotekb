@@ -59,3 +59,18 @@ pub fn show_app() {
         );
     }
 }
+
+/// Starts a fresh copy of the app bundle and exits this one. macOS reads
+/// some privacy permissions (Input Monitoring) only when a process starts.
+pub fn relaunch() {
+    if let Some(bundle) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.ancestors().nth(3).map(|p| p.to_path_buf()))
+        .filter(|p| p.extension().is_some_and(|e| e == "app"))
+    {
+        let _ = std::process::Command::new("/bin/sh")
+            .args(["-c", "sleep 1; /usr/bin/open -n \"$0\"", &bundle.to_string_lossy()])
+            .spawn();
+    }
+    std::process::exit(0);
+}
